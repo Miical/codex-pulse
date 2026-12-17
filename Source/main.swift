@@ -42,8 +42,6 @@ final class Log {
     let iso = ISO8601DateFormatter()
     init(){ iso.formatOptions = [.withInternetDateTime,.withFractionalSeconds] }
     func consume(_ line:Data, midnight:Double) {
-        let head = String(decoding:line.prefix(160),as:UTF8.self)
-        guard head.contains("session_meta") || head.contains("turn_context") || head.contains("item_completed") || head.contains("function_call") || head.contains("custom_tool_call") || head.contains("token_usage_record") || head.contains("token_count") || head.contains("task_started") || head.contains("task_complete") || head.contains("turn_aborted") || head.contains("call_output") else {return}
         guard let row = try? JSONSerialization.jsonObject(with:line) as? Obj,
               let p = row["payload"] as? Obj,let t = row["timestamp"] as? String,
               let ts = iso.date(from:t)?.timeIntervalSince1970 else {return}
@@ -417,6 +415,12 @@ if CommandLine.arguments.contains("--check"){
         event("token_usage_record",usage,14+4*i)
     }
     precondition(filtered.reading.body5.count==1 && average(filtered.reading.body5)=="40.0 token/s")
+    let reordered = Log()
+    let padding = String(repeating:"x",count:512)
+    let row = Data(("{\"padding\":\""+padding+"\",\"timestamp\":\"2026-12-17T01:49:10.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}").utf8)
+    reordered.consume(row,midnight:0)
+    precondition(reordered.reading.active)
+    if CommandLine.arguments.contains("--synthetic-only"){exit(0)}
     print("Menu, tokenizer, interval and weighted average tests passed")
     let scanner = Scanner()
     var pinned = ""
