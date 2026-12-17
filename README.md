@@ -53,3 +53,7 @@ codesign --verify "Codex Pulse.app"
 指标与交互设计参考 [CodexSpeed](https://github.com/Lmq1111/CodexSpeed)、[CodexTPS](https://github.com/strobil/CodexTPS)、[Codex Token Bar](https://github.com/hututuo/codex-token-bar) 和 [Tokometer](https://github.com/dzeveckij/tokometer)。
 
 随仓库提供的 [o200k_base 词表](https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken) 来自 OpenAI。参见 [tiktoken 许可声明](Source/tiktoken-LICENSE.txt)。本项目为独立开发的非官方工具。
+
+## 许可证
+
+Codex Pulse 采用 [MIT 许可证](LICENSE)。第三方资源保留各自的版权和许可声明。
