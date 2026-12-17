@@ -1,0 +1,38 @@
+name: Codex Pulse 2.0 prerelease
+on:
+  push:
+    tags: ['v2.0.0']
+
+permissions:
+  contents: write
+
+jobs:
+  prerelease:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify the Apple Silicon app
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d  Source/o200k_base.tiktoken' | shasum -a 256 -c -
+          bash Source/build.sh
+          pkg=Codex-Pulse-2.0.0-macOS-arm64
+          mkdir "$pkg" verify
+          ditto --norsrc --noextattr --noacl 'Codex Pulse.app' "$pkg/Codex Pulse.app"
+          cp -X 使用说明.txt Source/tiktoken-LICENSE.txt "$pkg/"
+          ditto -c -k --norsrc --noextattr --noacl --keepParent "$pkg" "$pkg.zip"
+          ditto -x -k "$pkg.zip" verify
+          codesign --verify --strict --deep "verify/$pkg/Codex Pulse.app"
+          "verify/$pkg/Codex Pulse.app/Contents/MacOS/Pulse" --check
+          shasum -a 256 "$pkg.zip" > SHA256SUMS.txt
+      - name: Publish as a prerelease only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
+            --title "Codex Pulse v2.0.0 · 预发布版" --notes-file .github/prerelease.md \
+            Codex-Pulse-2.0.0-macOS-arm64.zip SHA256SUMS.txt
