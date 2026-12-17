@@ -1,0 +1,10 @@
+.DS_Store
+*.app/
+.build/
+build/
+*.log
+*.jsonl
+*.sqlite*
+.env*
+*.xcuserstate
+xcuserdata/
