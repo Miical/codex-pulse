@@ -1,18 +1,22 @@
 name: Codex Pulse 2.0 prerelease
 on:
   push:
-    tags: ['v2.0.0']
+    branches: [main]
+    paths: ['.github/workflows/prerelease.yml']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   prerelease:
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/v2.0.0
           persist-credentials: false
       - name: Build and verify the Apple Silicon app
         shell: bash
@@ -33,6 +37,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
+          gh release create v2.0.0 --verify-tag --prerelease --latest=false \
             --title "Codex Pulse v2.0.0 · 预发布版" --notes-file .github/prerelease.md \
             Codex-Pulse-2.0.0-macOS-arm64.zip SHA256SUMS.txt
