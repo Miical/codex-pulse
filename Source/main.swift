@@ -202,10 +202,40 @@ func age(_ stamp:Double)->String {
     let n = max(0,Int(Date().timeIntervalSince1970-stamp))
     return n<5 ? "刚刚" : n<60 ? "\(n) 秒前" : n<3600 ? "\(n/60) 分钟前" : "\(n/3600) 小时前"
 }
-final class State:ObservableObject {@Published var r = Reading(); @Published var pin = ""}
+final class State: ObservableObject {
+    @Published var r = Reading()
+    @Published var pin = ""
+    @Published var expanded = false
+    @Published var forecast: ResetForecast?
+    @Published var forecastUnavailable = false
+
+    var forecastLines: [String] {
+        guard let forecast else { return [forecastUnavailable ? "暂时无法获取预测" : "正在获取预测…"] }
+        var lines = forecast.lines()
+        if forecastUnavailable { lines.append("刷新失败 · 显示上次获取的预测") }
+        return lines
+    }
+
+    private var forecastTask: Task<Void, Never>?
+    private var nextForecastCheck = Date.distantPast
+
+    @MainActor func refreshForecast() {
+        guard expanded, forecastTask == nil, Date() >= nextForecastCheck else { return }
+        forecastTask = Task {
+            defer { forecastTask = nil }
+            do {
+                forecast = try await ResetForecast.fetch()
+                forecastUnavailable = false
+                nextForecastCheck = Date().addingTimeInterval(300)
+            } catch {
+                forecastUnavailable = true
+                nextForecastCheck = Date().addingTimeInterval(60)
+            }
+        }
+    }
+}
 struct Panel: View {
     @ObservedObject var state:State
-    @SwiftUI.State private var expanded = false
     @Environment(\.colorScheme) var scheme
     var r:Reading {state.r}
     var ink:Color { scheme == .dark ? .mint : Color(red:0.0,green:0.48,blue:0.43) }
@@ -260,7 +290,7 @@ struct Panel: View {
                 ProgressView(value:min(1,Double(r.context)/Double(max(1,r.limit)))).tint(ink).controlSize(.small)
                 metric("今日用量",r.daily.formatted()+" tokens")
             }
-            if expanded {
+            if state.expanded {
                 Divider()
                 VStack(spacing:7){
                     HStack {
@@ -280,6 +310,18 @@ struct Panel: View {
                     metric("最近正文起始等待",r.firstVisible.map{String(format:"%.2f 秒",Double($0)/1000)} ?? "—")
                     if r.input>0 {metric("缓存命中率",String(format:"%.1f%%",100*Double(r.cached)/Double(r.input)))}
                     ForEach(r.limits,id: \.self){v in Text(v).font(.caption).foregroundStyle(ink)}
+                    VStack(alignment: .leading, spacing: 4) {
+                        Link("重置预测 ↗", destination: ResetForecast.source)
+                            .foregroundStyle(ink)
+                            .help("Codex 重置观测站")
+                        ForEach(state.forecastLines, id: \.self) { line in
+                            Text(line).foregroundStyle(.secondary)
+                        }
+                    }
+                    .font(.caption)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+                    .background(ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
                     metric("会话输入",r.input.formatted())
                     metric("缓存命中",r.cached.formatted())
                     metric("会话输出",r.output.formatted())
@@ -289,8 +331,11 @@ struct Panel: View {
             }
             Divider()
             HStack(spacing:14){
-                Button {expanded.toggle()} label:{
-                    HStack(spacing:4){Text(expanded ? "收起":"详情");Image(systemName:expanded ? "chevron.up":"chevron.down").font(.system(size:9,weight:.semibold))}
+                Button {
+                    state.expanded.toggle()
+                    state.refreshForecast()
+                } label:{
+                    HStack(spacing:4){Text(state.expanded ? "收起":"详情");Image(systemName:state.expanded ? "chevron.up":"chevron.down").font(.system(size:9,weight:.semibold))}
                 }
                 if r.errors>0 {Text("部分日志无法读取").foregroundStyle(.orange)}
                 Spacer()
@@ -364,6 +409,7 @@ final class Delegate:NSObject,NSApplicationDelegate {
             let r = self.scanner.scan(pin:pin,listen:true)
             DispatchQueue.main.async {
                 self.busy = false;self.state.r = r
+                if self.pop.isShown { self.state.refreshForecast() }
                 if !pin.isEmpty && pin != r.thread {self.state.pin = ""}
                 if let button = self.status.button {self.spinner.show(menuTitle(r),on:button)}
                 self.status.button?.toolTip = r.live != nil ? "流式正文估算 · "+rate(r)+" token/s" : (r.active ? "本轮已确认输出 "+r.turnOutput.formatted()+" tok" : "空闲")+" · 请求均速约 "+rate(r)+" token/s · "+age(r.measured)

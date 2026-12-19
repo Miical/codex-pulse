@@ -15,7 +15,7 @@ cat >"$cache/overlay.yaml" <<EOF
 EOF
     flags=(-vfsoverlay "$cache/overlay.yaml" -Xcc -ivfsoverlay -Xcc "$cache/overlay.yaml")
 fi
-swiftc -target arm64-apple-macosx14.0 ${flags[@]+"${flags[@]}"} -module-cache-path "$cache/modules-v2" -enable-bare-slash-regex -O main.swift Stream.swift -o "$dest/MacOS/Pulse"
+swiftc -target arm64-apple-macosx14.0 ${flags[@]+"${flags[@]}"} -module-cache-path "$cache/modules-v2" -enable-bare-slash-regex -O main.swift Stream.swift ResetForecast.swift -o "$dest/MacOS/Pulse"
 mkdir -p "$dest/Resources"
 cp o200k_base.tiktoken "$dest/Resources/"
 for attempt in 1 2 3; do
