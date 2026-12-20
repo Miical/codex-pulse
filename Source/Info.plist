@@ -2,8 +2,8 @@
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>com.github.Miical.codex-pulse</string>
 <key>CFBundleName</key><string>Codex Pulse</string>
-<key>CFBundleVersion</key><string>3</string>
-<key>CFBundleShortVersionString</key><string>2.0.0-beta.1</string>
+<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>2.0.0-beta.2</string>
 <key>CFBundleExecutable</key><string>Pulse</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>

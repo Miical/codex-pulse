@@ -2,75 +2,61 @@
 
 # Codex Pulse
 
-在 Mac 菜单栏看 Codex 的输出速度。点一下，查看首 Token 延迟、上下文占用和今日用量。
+在 Mac 菜单栏看 Codex 跑得多快，点开看本周还剩多少额度。
 
-**macOS 14+** · **Apple Silicon** · **本地统计** · **[MIT](LICENSE)**
+[下载 macOS 版](https://github.com/Miical/codex-pulse/releases/download/v2.0.0-beta.2/Codex-Pulse-2.0.0-beta.2-macOS-arm64.zip) · [v2.0.0-beta.2 更新说明](https://github.com/Miical/codex-pulse/releases/tag/v2.0.0-beta.2) · [从源码构建](#从源码构建)
 
-[下载 v2.0.0-beta.1](https://github.com/Miical/codex-pulse/releases/download/v2.0.0-beta.1/Codex-Pulse-2.0.0-beta.1-macOS-arm64.zip)　·　[预发布说明与校验文件](https://github.com/Miical/codex-pulse/releases/tag/v2.0.0-beta.1)　·　[从源码构建](#从源码构建)
+<img src="docs/overview.png" width="752" alt="浅色和深色面板，展示总速率、今日用量、14 天额度消耗、重置预测、最近对话与模型统计">
 
-<img src="docs/overview.png" alt="浅色面板显示运行中的 52.3 token/s 和最近请求柱状图，深色面板显示空闲时的 0 token/s" width="756">
-
-<sub>左侧正在运行，右侧已空闲。基于 SwiftUI 面板和示例数据渲染，部分系统控件为示意。</sub>
+<sub>浅色为运行中，深色为空闲。面板使用示例数据渲染，菜单栏和背景为示意。</sub>
 
 </div>
 
-## 快速开始
+## 开始使用
 
-1. 下载并解压 [Apple Silicon 预发布版](https://github.com/Miical/codex-pulse/releases/download/v2.0.0-beta.1/Codex-Pulse-2.0.0-beta.1-macOS-arm64.zip)。如果移动应用，请把同目录的 `使用说明.txt` 一起移动。
-2. 打开 `Codex Pulse.app`。它常驻屏幕顶部的菜单栏，不会打开主窗口。
-3. 在 Codex Desktop 发起一次任务。点击菜单栏的数字或旋转圆环，就能看到当前会话的统计。
+需要 **Apple Silicon Mac、macOS 14 或更高版本**，以及在本机运行的 Codex。
 
-> [!NOTE]
-> 预发布版采用临时签名，未经 Apple 公证，macOS 可能拦截首次启动。你可以下载同一版本的 `SHA256SUMS.txt`，在下载目录运行 `shasum -a 256 -c SHA256SUMS.txt` 核对压缩包，也可以从源码构建。
+1. 下载并解压 ZIP，把 `Codex Pulse.app` 拖到「应用程序」。升级前先从旧版面板右下角退出。
+2. 打开应用。菜单栏出现 `0 token/s` 就表示已启动，应用没有独立主窗口。
+3. 在 Codex 里发起任务。点击菜单栏读数打开面板，悬停在对话上查看首 Token 等待时间、上下文、缓存命中率和均速。
 
-## 看懂菜单栏
+> 预发布版采用本机临时签名，未经 Apple 公证。macOS 可能拦截首次启动。可从同一发布页下载 `SHA256SUMS.txt`，在 ZIP 所在目录运行 `shasum -a 256 -c SHA256SUMS.txt` 校验文件，或自行构建。
 
-| 状态 | 屏幕上会看到什么 |
-| --- | --- |
-| 等待数据 | 任务刚开始，或连续 6 秒没有新读数时，显示旋转圆环。 |
-| 有新读数 | 例如 `52.3 token/s`。面板会标明数据来自请求均速还是实验性的流式估算。 |
-| 任务结束或取消 | 下次刷新时归零为 `0 token/s`。面板保留最近一次均速和采样时间。 |
+## 怎么读这些数字
 
-Pulse 每秒检查一次本地记录。Codex 通常在一次模型请求结束后才写入用量，所以长回复期间可能会看到圆环。右侧柱状图展示最近 24 次有效请求，最右侧是最新一次。
+**菜单栏**每秒检查一次本机记录。多个对话同时运行时，读数是各路有效速率之和。等待下一次更新时，数字和单位会显示流光。全部任务结束后归零。最近活跃对话可横向滚动，最多显示六个。
 
-<details>
-<summary><strong>展开查看详情面板与会话切换</strong></summary>
-
-<p align="center">
-  <img src="docs/details.png" alt="详情面板示例，包含会话选择、数据源、模型、15 和 30 分钟均速、缓存命中率及额度重置时间" width="378">
-</p>
-
-默认跟随最近活跃的桌面主会话。多个任务同时运行时，点击「详情」，再点「自动跟随」右侧的菜单，按目录名和会话编号后六位固定要看的会话。选择「自动跟随最近活动」即可解除固定。
-
-详情面板还会显示当前模型、近 15 和 30 分钟的请求均速、缓存命中率与今日请求数。只有本地日志包含尚未过期的额度记录时，才会显示剩余额度和重置时间。
-
-</details>
-
-## 为什么有两种速度？
-
-图中的 **52.3 token/s** 是一次请求的均速，包含等待和推理时间。**62.6 token/s** 则来自最近 5 次合格的正文输出。两者统计的时间和样本不同。
-
-| 想了解什么 | 看哪个指标 | 计算方式 |
+| 面板指标 | 统计范围 | 计算方式 |
 | --- | --- | --- |
-| 发出请求后等了多久 | 首 Token 延迟 | 读取最近已完成轮次的首 Token 等待时间。 |
-| 一次请求整体有多快 | 请求均速 | 已确认的输出 Token 数除以请求时长，尽量扣除工具执行时间。 |
-| 正文写得有多快 | 正文均速 | 排除含工具调用的请求，扣除推理 Token，再用最近最多 5 次合格样本的正文 Token 总数除以正文总时长。 |
-| 这段会话还剩多少空间 | 上下文 | 用最近一次请求的 Token 总量估算上下文窗口占用率。 |
-| 今天累计处理了多少 Token | 今日用量 | 从 Mac 当地零点起汇总本机各会话、子任务和归档记录，按响应 ID 去重。含缓存输入，不能直接换算成费用。 |
+| 今日用量 | 这台 Mac | 从本地零点起，汇总会话、子任务和归档记录，按响应 ID 去重。包含输入、缓存命中的输入和输出。 |
+| 周额度 | 当前账号 | 优先通过本机 Codex 客户端查询，查询失败时回退到已有快照。 |
+| 每日消耗 | 本机观测到的账号额度 | 最近 14 个自然日，取每天末次与首次已用百分比之差，单位为百分点。悬停查看观测时段。 |
+| 预计日均可用 | 当前剩余额度 | 用剩余额度除以距重置的天数，不足一天按一天算。正常重置和有效预测取较早者。 |
+| 近 7 天模型 | 这台 Mac | 按模型、Fast 或标准模式、推理档位分组，按有效测速样本的输出 Token 占比降序排列。均速为总输出量除以累计请求时长。 |
 
-**实验性流式估算**依赖 Codex Desktop 的本地事件接口。收到兼容的正文增量时，Pulse 使用离线词表估算可见文本的速度。该功能仅通过模拟事件测试，真实客户端兼容性尚未确认。接口不可用时，应用自动使用日志统计。
+**多台电脑共用账号时**，其他设备的消耗会反映在账号额度里。比如这台 Mac 上午首次看到已用 30%，晚上最后看到 38%，当天就显示 8。两次观测之外的消耗无法分配到当天。缺少两次有效观测或当天跨越重置时显示「—」。
 
-## 隐私与数据来源
+**模型旁的「未记录」**表示没有可靠的模式标签。它单独参与占比计算，避免把无法识别的请求算进标准模式。模型占比只看输出 Token，不能据此推算套餐扣减比例。
 
-- 读取 `~/.codex/sessions` 和 `~/.codex/archived_sessions` 中的 JSONL 日志。
-- 任务运行时，尝试通过本机 Unix 套接字 `~/.codex/ipc/ipc.sock` 订阅对应会话的桌面事件。
-- 正文只在内存中处理。应用不上传数据，不需要 API 密钥，也不修改 Codex 的配置、遥测或代理设置。
+**重置预测**来自第三方 [Codex 观测站](https://codex.gussuriworks.com/zh)。24h 和 48h 表示相应时段内的预测概率。观测站标记数据过期或上次检查已超过 30 分钟时，日均预算只采用账号正常重置时间。
 
-更多计算细节见[使用说明](使用说明.txt)。
+## 速度如何计算
+
+- **请求均速**用输出 Token 除以请求耗时，包含等待和推理，尽量扣除工具执行时间。对话详情提供近 15 和 30 分钟的加权均速。
+- **正文均速**取同一模型和推理档位最近五次合格的正文输出，排除工具调用，扣除推理 Token 后按正文时长加权。
+- **流式估算**在收到兼容的本地桌面事件时，用离线词表估算可见文字的生成速度。该功能仍在实验中，事件不可用时自动回到日志统计。
+
+## 数据与隐私
+
+Pulse 读取 `~/.codex/` 下的 `sessions/`、`archived_sessions/`、`session_index.jsonl` 和 `logs_2.sqlite`，运行期间尝试通过 `ipc/ipc.sock` 订阅活跃桌面对话。正文只在内存中处理。
+
+模式缓存位于 `~/Library/Caches/com.github.Miical.codex-pulse/`，仅包含会话 ID、轮次 ID、模式和时间戳。刷新时清理超过七天的标签。
+
+打开面板时，Pulse 通过已登录的 Codex 客户端查询账号额度，并向观测站请求公开预测。不会把会话正文、账号信息或模式缓存发给观测站。客户端的日志格式和本地事件协议变化可能影响部分读数。
 
 ## 从源码构建
 
-需要 Apple Silicon Mac 和 Swift 6 工具链。尚未安装 Xcode Command Line Tools 时可运行 `xcode-select --install`。
+安装 Swift 6 工具链和 macOS SDK 后运行以下命令。
 
 ```bash
 git clone https://github.com/Miical/codex-pulse.git
@@ -79,17 +65,14 @@ bash Source/build.sh
 open "Codex Pulse.app"
 ```
 
-验证签名并使用模拟数据运行自检，无需读取个人会话。
+以下自检只使用模拟数据。去掉 `--synthetic-only` 会额外扫描本机日志、更新模式缓存并输出统计摘要。
 
 ```bash
-codesign --verify --deep --strict "Codex Pulse.app"
 "./Codex Pulse.app/Contents/MacOS/Pulse" --check --synthetic-only
 ```
-
-去掉 `--synthetic-only` 后，自检还会读取本机日志并在终端输出用量汇总。分享输出前请检查其中的数据。
 
 ## 许可与致谢
 
 Codex Pulse 是独立开发的非官方工具，采用 [MIT 许可证](LICENSE)。
 
-测速方法和界面设计参考了 [CodexSpeed](https://github.com/Lmq1111/CodexSpeed)、[CodexTPS](https://github.com/strobil/CodexTPS)、[Codex Token Bar](https://github.com/hututuo/codex-token-bar) 和 [Tokometer](https://github.com/dzeveckij/tokometer)。离线 [o200k_base 词表](https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken) 来自 OpenAI，参见 [tiktoken 许可声明](Source/tiktoken-LICENSE.txt)。
+测速方法和界面参考了 [CodexSpeed](https://github.com/Lmq1111/CodexSpeed)、[CodexTPS](https://github.com/strobil/CodexTPS)、[Codex Token Bar](https://github.com/hututuo/codex-token-bar) 和 [Tokometer](https://github.com/dzeveckij/tokometer)。离线 [o200k_base 词表](https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken) 来自 OpenAI，参见 [tiktoken 许可声明](Source/tiktoken-LICENSE.txt)。

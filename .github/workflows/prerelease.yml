@@ -1,22 +1,18 @@
-name: Codex Pulse 2.0 prerelease
+name: Codex Pulse prerelease
 on:
   push:
-    branches: [main]
-    paths: ['.github/workflows/prerelease.yml']
-  workflow_dispatch:
+    tags: ['v*-beta.*']
 
 permissions:
   contents: write
 
 jobs:
   prerelease:
-    if: github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/v2.0.0-beta.1
           persist-credentials: false
       - name: Build and verify the Apple Silicon app
         shell: bash
@@ -24,10 +20,12 @@ jobs:
           set -euo pipefail
           echo '446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d  Source/o200k_base.tiktoken' | shasum -a 256 -c -
           bash Source/build.sh
-          pkg=Codex-Pulse-2.0.0-beta.1-macOS-arm64
+          version=$(plutil -extract CFBundleShortVersionString raw Source/Info.plist)
+          test "$GITHUB_REF_NAME" = "v$version"
+          pkg="Codex-Pulse-$version-macOS-arm64"
           mkdir "$pkg" verify
           ditto --norsrc --noextattr --noacl 'Codex Pulse.app' "$pkg/Codex Pulse.app"
-          cp -X 使用说明.txt Source/tiktoken-LICENSE.txt "$pkg/"
+          cp -X LICENSE 使用说明.txt Source/tiktoken-LICENSE.txt "$pkg/"
           ditto -c -k --norsrc --noextattr --noacl --keepParent "$pkg" "$pkg.zip"
           ditto -x -k "$pkg.zip" verify
           codesign --verify --strict --deep "verify/$pkg/Codex Pulse.app"
@@ -40,6 +38,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v2.0.0-beta.1 --verify-tag --prerelease --latest=false \
-            --title "Codex Pulse v2.0.0-beta.1 · 预发布版" --notes-file .github/prerelease.md \
-            Codex-Pulse-2.0.0-beta.1-macOS-arm64.zip SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
+            --title "Codex Pulse $GITHUB_REF_NAME · 预发布版" --notes-file .github/prerelease.md \
+            "Codex-Pulse-${GITHUB_REF_NAME#v}-macOS-arm64.zip" SHA256SUMS.txt

@@ -59,7 +59,8 @@ final class DesktopStream {
     private let lock = NSLock()
     private var target = "", linked = "", running = false, retry = 0.0
     private var last:(Double,Double) = (0,0)
-    private lazy var vocab = Vocabulary()
+    private let vocab: Vocabulary
+    init(vocabulary: Vocabulary) { self.vocab = vocabulary }
     func value(_ id:String)->(Bool,Double?) {
         lock.lock();defer{lock.unlock()}
         guard !id.isEmpty,id==linked,id==target else{return (false,nil)}

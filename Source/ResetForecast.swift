@@ -66,7 +66,37 @@ struct ResetForecast: Decodable {
         return report
     }
 
-    func lines(now: Date = Date()) -> [String] {
+    func upcomingReset(now: Date) -> (date: Date, label: String)? {
+        if let window = viewModel.activeWindow, window.active, window.isOverduePending != true,
+           let start = window.expectedAt {
+            if let end = window.expectedEndAt, end > start, end > now {
+                return start > now ? (start, "预测窗口起点") : (end, "预测窗口截止")
+            }
+            if window.expectedPrecision != "range", start > now {
+                return (start, "预测重置")
+            }
+        }
+        if let regular = viewModel.regularResetForecast?.expectedAt, regular > now {
+            return (regular, "观测站常规预测")
+        }
+        return nil
+    }
+
+    func isDelayed(now: Date) -> Bool {
+        dataHealth.stale || now.timeIntervalSince(checkedAt) >= 30 * 60
+    }
+
+    func compactOdds(now: Date) -> String? {
+        let probabilities = [(24, viewModel.probability24h), (48, viewModel.probability48h)]
+        let labels = probabilities.compactMap { hours, value -> String? in
+            guard let value, (0...1).contains(value) else { return nil }
+            return "\(hours)h " + value.formatted(.percent.precision(.fractionLength(0)))
+        }
+        guard !labels.isEmpty else { return nil }
+        return (isDelayed(now: now) ? "上次 · " : "") + labels.joined(separator: "  /  ")
+    }
+
+    func lines(now: Date = Date(), includeOdds: Bool = true) -> [String] {
         let window = viewModel.activeWindow
         var lines: [String] = []
         if let window, window.active, window.isOverduePending == true {
@@ -84,15 +114,16 @@ struct ResetForecast: Decodable {
         if lines.isEmpty, let date = viewModel.regularResetForecast?.expectedAt, date > now {
             lines.append("常规重置预测 · \(format(date))")
         }
-        let delayed = dataHealth.stale || now.timeIntervalSince(checkedAt) >= 30 * 60
-        let probabilities = [(24, viewModel.probability24h), (48, viewModel.probability48h)]
-        for (hours, value) in probabilities {
-            guard let value, (0...1).contains(value) else { continue }
-            let prefix = delayed ? "上次预测的" : "未来"
-            lines.append("\(prefix) \(hours) 小时概率 \(value.formatted(.percent.precision(.fractionLength(0))))")
+        let delayed = isDelayed(now: now)
+        if includeOdds {
+            let probabilities = [(24, viewModel.probability24h), (48, viewModel.probability48h)]
+            for (hours, value) in probabilities {
+                guard let value, (0...1).contains(value) else { continue }
+                let prefix = delayed ? "上次预测的" : "未来"
+                lines.append("\(prefix) \(hours) 小时概率 \(value.formatted(.percent.precision(.fractionLength(0))))")
+            }
         }
-        if lines.isEmpty { lines.append("暂无预测") }
-        if delayed { lines.append("来源更新延迟 · 上次检查 \(format(checkedAt))") }
+        if lines.isEmpty { lines.append(compactOdds(now: now) == nil ? "暂无预测" : "暂无具体时间") }
         return lines
     }
 
