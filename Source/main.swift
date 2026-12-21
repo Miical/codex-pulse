@@ -382,7 +382,23 @@ final class State: ObservableObject {
     }
     @Published var forecast: ResetForecast?
     @Published var forecastUnavailable = false
-    @Published var localHistory: LocalHistorySnapshot?
+    @Published var localHistory: LocalHistorySnapshot? { didSet { updateQuotaDays() } }
+    @Published private(set) var quotaDays: [DailyQuota]?
+    private var liveEnds: [Date: WeeklyQuotaSample] = [:]
+
+    private func updateQuotaDays() {
+        guard let history = localHistory, let latest = history.latestQuota else {
+            quotaDays = localHistory == nil ? nil : []
+            return
+        }
+        let calendar = Calendar.current
+        let cutoff = calendar.date(byAdding: .day, value: -QuotaHistory.dayCount, to: calendar.startOfDay(for: Date()))!
+        liveEnds = liveEnds.filter { $0.key >= cutoff && $0.value.account == latest.account }
+        if let liveWeeklyAllowance, let point = QuotaHistory.liveSample(liveWeeklyAllowance, matching: latest) {
+            liveEnds[calendar.startOfDay(for: point.time)] = point
+        }
+        quotaDays = QuotaHistory.days(history.samples + liveEnds.values)
+    }
     @Published private var liveWeeklyAllowance: WeeklyAllowance?
 
     private var readingLiveQuota = false
@@ -411,7 +427,7 @@ final class State: ObservableObject {
         let executables = LiveQuota.installedExecutables()
         let receive: @MainActor @Sendable (WeeklyAllowance?) -> Void = { [weak self] allowance in
             guard let self else { return }
-            if let allowance { self.liveWeeklyAllowance = allowance }
+            if let allowance { self.liveWeeklyAllowance = allowance; self.updateQuotaDays() }
             self.nextLiveQuotaRead = Date().addingTimeInterval(30)
             self.readingLiveQuota = false
         }
@@ -536,7 +552,28 @@ private func checkWaitingRate() {
     precondition(displayState.statusRate.number == "0")
 }
 
+func checkQuotaBoundaries() {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(secondsFromGMT: 0)!
+    let reset = 7 * 86400 + 3600
+    func point(_ time: Int, _ used: Double, _ account: String = "a") -> WeeklyQuotaSample {
+        WeeklyQuotaSample(account: account, time: Date(timeIntervalSince1970: Double(time)), reset: reset, used: used)
+    }
+    let samples = [point(4000, 4), point(60000, 10), point(65000, 80, "b"), point(120000, 36)]
+    let now = Date(timeIntervalSince1970: 130000)
+    precondition(QuotaHistory.days(samples, now: now, calendar: cal).map(\.increase) == [26, 10])
+    let live = WeeklyAllowance(remaining: 62, resetsAt: Date(timeIntervalSince1970: Double(reset)), observedAt: now, isLive: true)
+    let end = QuotaHistory.liveSample(live, matching: samples.last!)!
+    precondition(QuotaHistory.days(samples + [end], now: now, calendar: cal).first?.increase == 28)
+    precondition(QuotaHistory.liveSample(live, matching: end) == nil)
+    let old = WeeklyQuotaSample(account: "a", time: Date(timeIntervalSince1970: 2000), reset: 3600, used: 90)
+    precondition(QuotaHistory.liveSample(live, matching: old) == nil)
+    precondition(QuotaHistory.days([old] + samples, now: now, calendar: cal).last?.increase == 10)
+}
+
+@inline(never)
 func runChecks() {
+    checkQuotaBoundaries()
     let test = Log()
     func feed(_ kind:String,_ second:Int) {
         let row:Obj = ["timestamp":String(format:"2026-12-17T01:49:%02d.000Z",second),
@@ -670,7 +707,7 @@ func runChecks() {
     print("Menu, tokenizer, interval, weighted average and quota history tests passed")
     if CommandLine.arguments.contains("--synthetic-only") { exit(0) }
     let history = QuotaHistory().scan()
-    print("quota days", history.quotaDays.count, "model groups", history.models.count,
+    print("quota days", QuotaHistory.days(history.samples).count, "model groups", history.models.count,
           "fast groups", history.models.filter { $0.id.mode == .fast }.count,
           "standard groups", history.models.filter { $0.id.mode == .standard }.count)
     let scanner = Scanner()

@@ -217,7 +217,7 @@ struct Panel: View {
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary)
 
-            if let history = state.localHistory?.quotaDays {
+            if let history = state.quotaDays {
                 let calendar = Calendar.current
                 let today = calendar.startOfDay(for: Date())
                 let byDate = Dictionary(uniqueKeysWithValues: history.map { ($0.id, $0) })

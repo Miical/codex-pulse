@@ -14,7 +14,7 @@ struct DailyQuota: Identifiable {
 }
 
 struct LocalHistorySnapshot {
-    let quotaDays: [DailyQuota]
+    let samples: [WeeklyQuotaSample]
     let latestQuota: WeeklyQuotaSample?
     let models: [ModelPerformance]
 }
@@ -52,7 +52,7 @@ final class QuotaHistory: @unchecked Sendable {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
         let calendar = Calendar.current
         let now = Date()
-        let oldest = calendar.date(byAdding: .day, value: 1 - Self.dayCount,
+        let oldest = calendar.date(byAdding: .day, value: -Self.dayCount,
                                    to: calendar.startOfDay(for: now)) ?? .distantPast
         var present = Set<URL>()
         for folder in ["sessions", "archived_sessions"] {
@@ -78,8 +78,8 @@ final class QuotaHistory: @unchecked Sendable {
             }
         }
         cache = cache.filter { present.contains($0.key) }
-        let samples = cache.values.flatMap(\.samples)
-        return LocalHistorySnapshot(quotaDays: Self.days(samples),
+        let samples = cache.values.flatMap(\.samples).filter { $0.time >= oldest && $0.time <= now }
+        return LocalHistorySnapshot(samples: samples,
             latestQuota: samples.max { $0.time < $1.time },
             models: ModelPerformance.summarize(cache.values.flatMap { $0.speedLog.reading.samples },
                                                modes: TurnSpeedModes.read(from: Self.modeDatabase)))
@@ -138,6 +138,13 @@ final class QuotaHistory: @unchecked Sendable {
         }
     }
 
+    // Live replies have no account identifier. Only extend a matching observed window.
+    static func liveSample(_ live: WeeklyAllowance, matching latest: WeeklyQuotaSample) -> WeeklyQuotaSample? {
+        guard live.observedAt > latest.time, abs(live.resetsAt.timeIntervalSince1970 - Double(latest.reset)) <= 60 else { return nil }
+        return WeeklyQuotaSample(account: latest.account, time: live.observedAt,
+                                 reset: Int(live.resetsAt.timeIntervalSince1970), used: 100 - live.remaining)
+    }
+
     static func days(_ input: [WeeklyQuotaSample], now: Date = Date(), calendar: Calendar = .current) -> [DailyQuota] {
         let samples = input.filter { $0.time <= now }.sorted { $0.time < $1.time }
         guard let latest = samples.last else { return [] }
@@ -151,28 +158,35 @@ final class QuotaHistory: @unchecked Sendable {
 
         while date >= earliest && days.count < dayCount {
             let values = grouped[date] ?? []
-            if let first = values.first, let last = values.last, first.time < last.time {
-                // A same-window sample can move down slightly when the provider
-                // corrects its estimate. That should not erase the whole day.
-                // A changed reset timestamp is the reliable signal that these
-                // samples belong to different weekly quota windows.
-                let sameWindow = values.allSatisfy { abs(Double($0.reset) - Double(first.reset)) <= 60 }
-                let observedRollback = zip(values, values.dropFirst()).contains { previous, next in
-                    next.used < previous.used
-                }
-                let times = "\(first.time.formatted(date: .omitted, time: .shortened))–\(last.time.formatted(date: .omitted, time: .shortened))"
-                let increase = sameWindow ? last.used - first.used : nil
+            if let first = values.first, let last = values.last {
+                let yesterday = calendar.date(byAdding: .day, value: -1, to: date)
+                let prior = yesterday.flatMap { grouped[$0]?.last }
+                let start = Date(timeIntervalSince1970: Double(last.reset) - 7 * 86400)
+                let sameWindow = values.allSatisfy { abs($0.reset - last.reset) <= 60 }
+                let time = last.time.formatted(date: .omitted, time: .shortened)
+                let increase: Double?
                 let note: String
-                if !sameWindow {
-                    note = "\(times) 期间额度重置"
-                } else if observedRollback {
-                    note = "\(times) 首末净变化，期间有回落"
+                if start >= date && start <= last.time && (sameWindow || first.time < start) {
+                    increase = last.used
+                    note = "本周期开始至 \(time)，仅计重置后用量"
+                } else if !sameWindow {
+                    increase = nil
+                    note = "额度窗口变化，无法确定起点"
+                } else if let prior, abs(prior.reset - last.reset) <= 60 {
+                    increase = last.used - prior.used
+                    note = "昨日 \(prior.time.formatted(date: .omitted, time: .shortened)) 至今日 \(time)，跨夜变化计入今日（估算）"
+                } else if first.time < last.time {
+                    increase = last.used - first.used
+                    note = "\(first.time.formatted(date: .omitted, time: .shortened))–\(time)，仅计日内观测"
                 } else {
-                    note = "\(times) 内观测到的已用额度增幅"
+                    increase = nil
+                    note = "缺少可比较的额度记录"
                 }
-                days.append(DailyQuota(id: date, increase: increase, note: note))
+                let rollback = zip(values, values.dropFirst()).contains { $0.used > $1.used && abs($0.reset - $1.reset) <= 60 }
+                days.append(DailyQuota(id: date, increase: increase,
+                    note: note + (rollback || (increase ?? 0) < 0 ? "，期间有回落" : "")))
             } else {
-                days.append(DailyQuota(id: date, increase: nil, note: values.isEmpty ? "当天无额度记录" : "当天只有一个观测时间"))
+                days.append(DailyQuota(id: date, increase: nil, note: "当天无额度记录"))
             }
             guard let previousDay = calendar.date(byAdding: .day, value: -1, to: date) else { break }
             date = previousDay
