@@ -73,6 +73,6 @@ open "Codex Pulse.app"
 
 ## 许可与致谢
 
-Codex Pulse 是独立开发的非官方工具，采用 [MIT 许可证](LICENSE)。
+Codex Pulse 是独立开发的非官方工具，采用 [MIT + NO CLAUDE 许可证（MITNC-1.0）](LICENSE)。第 2 条列明的排除方（包括 Anthropic 及其关联方）不获授权。其他用户可按条款商用、修改和分发，分发时须保留版权与许可声明，并延续第 2 条的限制。
 
 测速方法和界面参考了 [CodexSpeed](https://github.com/Lmq1111/CodexSpeed)、[CodexTPS](https://github.com/strobil/CodexTPS)、[Codex Token Bar](https://github.com/hututuo/codex-token-bar) 和 [Tokometer](https://github.com/dzeveckij/tokometer)。离线 [o200k_base 词表](https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken) 来自 OpenAI，参见 [tiktoken 许可声明](Source/tiktoken-LICENSE.txt)。
